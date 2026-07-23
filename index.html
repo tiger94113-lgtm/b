@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>HackOne DeFi</title>
+<!-- SRI: deploy with `openssl dgst -sha384 ethers.umd.min.js | xxd -r -p | openssl base64 -A` -->
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js" crossorigin="anonymous"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font:13px/1.5 system-ui;background:#080c14;color:#d0d0d0;padding:12px;max-width:480px;margin:auto}
+h1{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h1 .addr{font-size:11px;opacity:0.6}
+h2{font-size:14px;color:#888;margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid #1a2233}
+.card{background:#101624;border-radius:8px;padding:12px;margin:8px 0}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+input,button,select{font:inherit;border-radius:5px;padding:7px 10px;border:none;outline:none}
+input{flex:1;min-width:100px;background:#1a2233;color:#fff;border:1px solid #283040}
+select{background:#1a2233;color:#fff;border:1px solid #283040;cursor:pointer}
+button{background:#2563eb;color:#fff;cursor:pointer;white-space:nowrap}
+button:hover{opacity:0.85}
+button:disabled{opacity:0.4}
+button.r{background:#dc2626} button.g{background:#16a34a} button.o{background:#ea580c} button.s{background:#6366f1;font-size:11px;padding:4px 8px}
+.badge{background:#1e293b;padding:2px 6px;border-radius:3px;font-size:11px;color:#94a3b8}
+.v{font-weight:600} .vs{font-size:14px;font-weight:700} .sub{font-size:11px;color:#64748b}
+.addr{font-family:monospace;font-size:11px;color:#475569;word-break:break-all}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+th,td{padding:5px 4px;text-align:right;border-bottom:1px solid #1a2233}
+th{color:#64748b;font-weight:400;font-size:11px}
+td:first-child,th:first-child{text-align:left}
+.err{color:#ef4444;font-size:11px} .ok{color:#22c55e;font-size:11px}
+.progress-bar{height:6px;background:#1a2233;border-radius:3px;margin-top:4px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#2563eb,#7c3aed);border-radius:3px;transition:width .3s}
+.mb8{margin-bottom:8px} .mt8{margin-top:8px} .tac{text-align:center}
+.header{display:flex;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+
+<div id="connectCard" class="card tac">
+  <button onclick="connect()">Connect Wallet</button>
+  <div class="sub mt8">BSC Mainnet (MetaMask / TokenPocket)</div>
+</div>
+
+<div id="app" style="display:none">
+<div class="header">
+<h1>HackOne <span class="addr" id="wAddr"></span></h1>
+<select id="langSel" onchange="switchLang()"><option value="zh">中文</option><option value="en">EN</option></select>
+</div>
+<div class="card">
+  <div class="row">
+    <input id="qAddr" type="text" placeholder="Input address to query..." style="font-family:monospace;font-size:12px">
+    <button onclick="queryAddr()" id="btnQuery">Query</button>
+    <button class="s" onclick="querySelf()">Me</button>
+  </div>
+  <div class="sub mt8" id="qResult"></div>
+</div>
+
+<div class="row mb8">
+  <span class="badge">ATK</span><span class="v" id="bATK">-</span>
+  <span class="badge">B</span><span class="v" id="bB">-</span>
+  <span class="badge">BNB</span><span class="v" id="bBNB">-</span>
+  <span class="badge" style="font-size:11px" id="walletType"></span>
+</div>
+
+<div class="card">
+  <div class="row">
+    <span class="badge" id="t_level"></span><span class="vs" id="lvl">-</span>
+    <span class="badge" id="t_vdc"></span><span class="v" id="vdc">-</span>
+    <span class="badge" id="t_ref"></span><span class="addr" id="refAddr">-</span>
+    <button class="s" onclick="copyAddr()">Copy</button>
+  </div>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th id="t_myInv">-</th><td class="v" id="fi_inv">-</td><th id="t_teamUsd">-</th><td class="v" id="fi_team">-</td></tr>
+    <tr><th id="t_dirUsd">-</th><td class="v" id="fi_dir">-</td><th id="t_pendD">-</th><td class="v" id="fi_pd">-</td></tr>
+    <tr><th id="t_pendT">-</th><td class="v" id="fi_pt">-</td><th id="t_earnStk">-</th><td class="v" id="earnAll">-</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <span class="sub" id="t_3x"></span><span class="sub" id="posCount3x">-</span>
+  </div>
+  <div class="row" style="justify-content:space-between;margin:4px 0">
+    <span id="t_cap">-</span><span class="vs" id="cap3x">-</span>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="prog3x" style="width:0%"></div></div>
+  <div class="row" style="justify-content:space-between;font-size:11px;margin-top:2px">
+    <span id="t_rel">-</span><b id="rel3x">-</b><span id="t_rem">-</span><b id="rem3x">-</b>
+  </div>
+</div>
+
+<div class="card">
+  <h2 id="t_farm">-</h2>
+  <div class="row mb8">
+    <input id="farmAmt" type="number" step="0.001" min="0.002" max="1" placeholder="BNB amount">
+    <button onclick="depositBNB()" id="btnDep">-</button>
+  </div>
+  <div class="row">
+    <button class="g" onclick="claimYield()" id="btnClaim">-</button>
+    <button class="o" onclick="redeem()" id="btnRedeem">-</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2 id="t_stk">-</h2>
+  <button class="o mb8" onclick="approveBoth()" id="btnApprove">-</button>
+  <div class="row">
+    <input id="stakeAmt" type="number" step="1" min="100" placeholder="Amount">
+    <button onclick="stakeA()" id="btnSA">-</button>
+    <button onclick="stakeB()" id="btnSB">-</button>
+  </div>
+  <div class="sub mt8" id="t_fuelHint">-</div>
+</div>
+
+<div class="card">
+  <h2 id="t_orders">-</h2>
+  <div id="stakeOrders"></div>
+  <div class="sub mt8" id="stakeEarned"></div>
+</div>
+
+<div class="card">
+  <h2 id="t_pools">-</h2>
+  <table>
+    <tr><th id="t_pA">-</th><td class="v" id="ptA">-</td><th id="t_pAUsd">-</th><td class="v" id="ptAUsd">-</td></tr>
+    <tr><th id="t_pB">-</th><td class="v" id="ptB">-</td><th id="t_pBUsd">-</th><td class="v" id="ptBUsd">-</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2 id="t_dir">-</h2> <span class="badge" id="dirCount">0</span>
+  <div id="dirList"></div>
+</div>
+
+<div class="card">
+  <button class="s" onclick="document.getElementById('log').textContent=''" style="float:right">Clr</button>
+  <h2 id="t_log">-</h2>
+  <div id="log" class="sub" style="max-height:160px;overflow-y:auto;word-break:break-all"></div>
+</div>
+</div>
+
+<script>
+// ========== CONTRACTS (production: replace via env/build) ==========
+const CVAULT='0xAAC1BFA7Aa858e14E004206C51aC93bf278772Ad';
+const ATK   ='0x061877f538C6356C2526d370cF01e9Cc8bB6C617';
+const BTK   ='0x209E1C94a88318E2eAE570bCE87936589a90FffF';
+const CHAIN_ID=56;
+const RPC_TIMEOUT=12000;
+
+// ========== I18N ==========
+const T={zh:{level:'级别',vdc:'VDC',ref:'推荐人',myInv:'本人入金',teamUsd:'团队业绩',dirUsd:'直推业绩',pendD:'待领直推',pendT:'待领团队',earnStk:'质押累计收益',_3x:'3倍积分',cap:'总积分',rel:'已释放',rem:'剩余',farm:'理财',dep:'存入',claim:'领收益',redeem:'赎本',stk:'质押',approve:'授权 ATK + B',stakeA:'质押 A',stakeB:'质押 B',fuelHint:'质押 A 自动拉 2% B 燃料 · 质押 B 自动拉 2% A 燃料',orders:'质押订单',pools:'矿池总量',pA:'A池 ATK',pAUsd:'A池 USD',pB:'B池 B',pBUsd:'B池 USD',dir:'直推列表',log:'日志',noDir:'暂无直推',active:'活跃',copied:'Copied!',fail:'FAIL'},
+en:{level:'Level',vdc:'VDC',ref:'Referrer',myInv:'My Invest',teamUsd:'Team',dirUsd:'Direct',pendD:'Direct Pending',pendT:'Team Pending',earnStk:'Staking Earned',_3x:'3x Score',cap:'Total Cap',rel:'Released',rem:'Remaining',farm:'Farming',dep:'Deposit',claim:'Claim',redeem:'Redeem',stk:'Staking',approve:'Approve ATK+B',stakeA:'Stake A',stakeB:'Stake B',fuelHint:'Stake A auto-pulls 2% B · Stake B auto-pulls 2% A',orders:'Orders',pools:'Pool Totals',pA:'A Pool',pAUsd:'A Pool USD',pB:'B Pool',pBUsd:'B Pool USD',dir:'Direct Referrals',log:'Log',noDir:'None',active:'Active',copied:'Copied!',fail:'FAIL'}};
+function tr(k){return(T[document.getElementById('langSel').value]||T.zh)[k]||k}
+function applyT(){'level,vdc,ref,myInv,teamUsd,dirUsd,pendD,pendT,earnStk,_3x,cap,rel,rem,farm,dep,claim,redeem,stk,approve,stakeA,stakeB,fuelHint,orders,pools,pA,pAUsd,pB,pBUsd,dir,log'.split(',').forEach(k=>{const e=document.getElementById('t_'+k);if(e)e.textContent=tr(k)});['btnDep','btnClaim','btnRedeem','btnApprove','btnSA','btnSB'].forEach(i=>document.getElementById(i).textContent=tr(i.replace('btnDep','dep').replace('btnClaim','claim').replace('btnRedeem','redeem').replace('btnApprove','approve').replace('btnSA','stakeA').replace('btnSB','stakeB')))}function switchLang(){applyT();loadAll()}
+
+// ========== STATE ==========
+let S,V,A,B,U,q=null,walletName='';
+
+// ========== WALLET DETECTION ==========
+function detectWallet(){
+  if(!window.ethereum)return null;
+  const p=window.ethereum;
+  if(p.isMetaMask&&!p.isTokenPocket)return'MetaMask';
+  if(p.isTokenPocket||!!window.tokenpocket)return'TokenPocket';
+  if(p.isTrust)return'TrustWallet';
+  if(p.isCoinbaseWallet)return'CoinbaseWallet';
+  return p.isMetaMask?'MetaMask':'Wallet';
+}
+
+// ========== CONNECT ==========
+async function connect(){
+  const w=detectWallet();
+  if(!w)return lg('No wallet detected. Install MetaMask or TokenPocket');
+
+  // [L3] chainId enforcement
+  const p=new ethers.providers.Web3Provider(window.ethereum,'any');
+  const net=await p.getNetwork();
+  if(net.chainId!==CHAIN_ID){
+    try{await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x'+CHAIN_ID.toString(16)}]})}
+    catch(e){return lg('Switch to BSC Mainnet (chain 56)')}
+  }
+
+  await p.send('eth_requestAccounts',[]);
+  S=p.getSigner();U=await S.getAddress();walletName=w;
+  document.getElementById('walletType').textContent=w;
+
+  V=new ethers.Contract(CVAULT,['function getRefInfo(address) view returns (address,uint8,uint8,uint8)','function getDirectReferrals(address) view returns (address[])','function getDirectReferralsCount(address) view returns (uint256)','function getModValues(address) view returns (uint256,uint256,uint256,uint256)','function farmingInfo(address) view returns (uint256,uint256,uint256,uint256,uint256)','function totalEarnedAllStaking(address) view returns (uint256)','function threeXCapInfo(address,uint256) view returns (uint256,uint256,uint256)','function positionCount(address) view returns (uint256)','function activeOrder(address,uint8) view returns (uint256,uint256,uint8)','function totalPoolA() view returns (uint256)','function totalPoolB() view returns (uint256)','function getAPerUsd() view returns (uint256)','function depositBNB(address) payable','function claimYieldActive()','function redeemPrincipal(uint256)','function stakeA(uint256)','function stakeB(uint256)'],S);
+  A=new ethers.Contract(ATK,['function balanceOf(address) view returns (uint256)','function approve(address,uint256) returns (bool)'],S);
+  B=new ethers.Contract(BTK,['function balanceOf(address) view returns (uint256)','function approve(address,uint256) returns (bool)'],S);
+
+  document.getElementById('connectCard').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('wAddr').textContent=U.slice(0,8)+'...'+U.slice(-6);
+  applyT();await loadAll();setInterval(loadAll,15000);
+
+  // listen for account/chain changes
+  window.ethereum.on('accountsChanged',()=>location.reload());
+  window.ethereum.on('chainChanged',()=>location.reload());
+}
+
+// ========== ADDRESS QUERY ==========
+async function queryAddr(){const a=document.getElementById('qAddr').value.trim();if(!/^0x[a-fA-F0-9]{40}$/.test(a)){document.getElementById('qResult').textContent='Invalid';return}q=a;document.getElementById('qResult').textContent='Query: '+a.slice(0,8)+'...';loadAll()}
+async function querySelf(){q=null;document.getElementById('qAddr').value='';document.getElementById('qResult').textContent='';loadAll()}
+
+// ========== DATA LOAD ==========
+async function loadAll(){
+  if(!S)return;const who=q||U;
+  try{
+    const [atkBal,btkBal,bnbBal,ref,totalPoolA,totalPoolB,price,earnAll,dirC,posC,fi,modV]=await timeout(Promise.all([
+      A.balanceOf(U),B.balanceOf(U),S.getBalance(),V.getRefInfo(who).catch(()=>[ethers.constants.AddressZero,0,0,0]),
+      V.totalPoolA().catch(()=>ethers.BigNumber.from(0)),V.totalPoolB().catch(()=>ethers.BigNumber.from(0)),
+      V.getAPerUsd().catch(()=>ethers.BigNumber.from(0)),
+      V.totalEarnedAllStaking(who).catch(()=>ethers.BigNumber.from(0)),
+      V.getDirectReferralsCount(who).catch(()=>ethers.BigNumber.from(0)),
+      V.positionCount(who).catch(()=>ethers.BigNumber.from(0)),
+      V.farmingInfo(who).catch(()=>[0,0,0,0,0].map(v=>ethers.BigNumber.from(v))),
+      V.getModValues(who).catch(()=>[0,0,0,0].map(v=>ethers.BigNumber.from(v)))
+    ]),RPC_TIMEOUT);
+    b(atkBal,'bATK',18);b(btkBal,'bB',18);document.getElementById('bBNB').textContent=parseFloat(ethers.utils.formatEther(bnbBal)).toFixed(4);
+    const L=tr('level')==='Level'?['None','Lv1','Lv2','Lv3','Lv4','Lv5','Lv6','Lv7','Lv8','Lv9']:['未激活','Lv1','Lv2','Lv3','Lv4','Lv5','Lv6','Lv7','Lv8','Lv9'];
+    t('lvl',L[Math.min(ref[1],9)]);t('vdc',ref[2]);t('refAddr',ref[0]==ethers.constants.AddressZero?'-':ref[0].slice(0,8)+'...');
+    t('fi_inv',f(fi[0],18)+'U');t('fi_team',f(fi[1],18)+'U');t('fi_dir',f(fi[2],18)+'U');t('fi_pd',f(fi[3],18)+'U');t('fi_pt',f(fi[4],18)+'U');t('earnAll',f(earnAll,18)+'A');
+    let tc=ethers.BigNumber.from(0),trr=ethers.BigNumber.from(0),trm=ethers.BigNumber.from(0);
+    if(posC.gt(0)){const n=Math.min(posC.toNumber(),20);for(let i=0;i<n;i++)try{const x=await V.threeXCapInfo(who,i);tc=tc.add(x[0]);trr=trr.add(x[1]);trm=trm.add(x[2])}catch{}}
+    t('cap3x',f(tc,18)+'U');t('rel3x',f(trr,18)+'U');t('rem3x',f(trm,18)+'U');
+    const pct=tc.gt(0)?Math.min(100,Number(trr.mul(100).div(tc))):0;document.getElementById('prog3x').style.width=pct+'%';
+    t('posCount3x',posC+' pos');t('ptA',f(totalPoolA,18)+'U');t('ptB',f(totalPoolB,18)+'U');
+    t('dirCount',dirC.toString());
+    if(dirC.gt(0)){
+      const refs=await V.getDirectReferrals(who).catch(()=>[]);
+      let h='<table><tr><th>Address</th><th>Stk Direct</th><th>Stk Team</th><th>Farm Dir</th><th>Farm Team</th></tr>';
+      const rows=[];
+      for(const r of refs){try{const[mv,fv]=await Promise.all([V.getModValues(r).catch(()=>[0,0,0,0].map(v=>ethers.BigNumber.from(v))),V.farmingInfo(r).catch(()=>[0,0,0,0,0].map(v=>ethers.BigNumber.from(v)))]);rows.push({a:r,m:mv,fi:fv,t:mv[0].add(mv[1])})}catch{rows.push({a:r,m:[0,0,0,0].map(v=>ethers.BigNumber.from(v)),fi:[0,0,0,0,0].map(v=>ethers.BigNumber.from(v)),t:ethers.BigNumber.from(0)})}}
+      rows.sort((a,b)=>b.t.gt(a.t)?1:-1);
+      for(const r of rows.slice(0,10))h+=`<tr><td><span class=addr>${san(r.a.slice(0,6)+'...'+r.a.slice(-4))}</span></td><td>${san(f(r.m[1],18)+'U')}</td><td>${san(f(r.m[0],18)+'U')}</td><td>${san(f(r.fi[2],18)+'U')}</td><td>${san(f(r.fi[1],18)+'U')}</td></tr>`;
+      h+='</table>';document.getElementById('dirList').innerHTML=h;
+    }else{document.getElementById('dirList').innerHTML='<div class=sub>'+san(tr('noDir'))+'</div>'}
+
+    const ao=await V.activeOrder(who,0).catch(()=>[0,0,0].map(v=>ethers.BigNumber.from(v)));
+    const bo=await V.activeOrder(who,1).catch(()=>[0,0,0].map(v=>ethers.BigNumber.from(v)));
+    document.getElementById('stakeOrders').innerHTML=`<table><tr><th>Pool</th><th>Principal</th><th>End At</th><th></th></tr><tr><td>A</td><td>${san(f(ao[0],18))}</td><td>${san(new Date(ao[1]*1000).toLocaleString())}</td><td>${(ao[2]&1)?san(tr('active')):'-'}</td></tr><tr><td>B</td><td>${san(f(bo[0],18))}</td><td>${san(new Date(bo[1]*1000).toLocaleString())}</td><td>${(bo[2]&1)?san(tr('active')):'-'}</td></tr></table>`;
+    document.getElementById('stakeEarned').textContent=`Total Staking Earned: ${f(earnAll,18)} A`;
+  }catch(e){console.error(e);lg('Load timeout or error')}
+}
+
+// ========== ACTIONS ==========
+async function depositBNB(){const a=document.getElementById('farmAmt').value;if(!a)return;try{const o={value:ethers.utils.parseEther(a)};const tx=await V.depositBNB(ethers.constants.AddressZero,o);lg('Deposit OK: '+san(tx.hash.slice(0,10)));await tx.wait();loadAll()}catch(e){lg(tr('fail')+': '+(e.reason||e.message))}}
+async function claimYield(){try{const tx=await V.claimYieldActive();lg('Claim OK: '+san(tx.hash.slice(0,10)));await tx.wait();loadAll()}catch(e){lg(tr('fail')+': '+(e.reason||e.message))}}
+async function redeem(){try{const tx=await V.redeemPrincipal(0);lg('Redeem OK: '+san(tx.hash.slice(0,10)));await tx.wait();loadAll()}catch(e){lg(tr('fail')+': '+(e.reason||e.message))}}
+async function approveBoth(){try{const max=ethers.constants.MaxUint256;const ta=await A.approve(CVAULT,max);lg('Approve ATK...');await ta.wait();const tb=await B.approve(CVAULT,max);lg('Approve B...');await tb.wait();lg('Both approved!')}catch(e){lg(tr('fail')+': '+(e.reason||e.message))}}
+async function stakeA(){await doStake(V.stakeA,'Stake A')}
+async function stakeB(){await doStake(V.stakeB,'Stake B')}
+async function doStake(fn,label){const a=document.getElementById('stakeAmt').value;if(!a)return;try{const wei=ethers.utils.parseEther(a);
+  // [L1] dynamic gas estimation with fallback
+  let opts;try{opts={gasLimit:await timeout(S.estimateGas({to:CVAULT,data:(new ethers.utils.Interface(['function stakeA(uint256)'])).encodeFunctionData('stakeA',[wei])}),3000).catch(()=>600000n)}}catch{opts={gasLimit:600000}}
+  const tx=await fn(wei,opts);lg(label+': '+san(tx.hash.slice(0,10)));await timeout(tx.wait(),60000);lg(label+' OK');loadAll()}catch(e){lg(tr('fail')+': '+(e.reason||e.message))}}
+
+// ========== HELPERS ==========
+function f(v,d){if(!v||!ethers.BigNumber.isBigNumber(v))return'0';const s=ethers.utils.formatUnits(v,d);const[w,f]=s.split('.');return w+(f?'.'+f.slice(0,4):'')}
+function b(v,id,d){document.getElementById(id).textContent=f(v,d)}
+function t(id,txt){document.getElementById(id).textContent=String(txt)}
+function san(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+function timeout(p,ms){return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))])}
+
+// [M2] log via textContent, no innerHTML injection
+function lg(m){const d=new Date;const ts=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;const el=document.getElementById('log');const div=document.createElement('div');div.className=/FAIL/.test(m)?'err':'ok';div.textContent=ts+' '+m;el.insertBefore(div,el.firstChild);while(el.children.length>40)el.removeChild(el.lastChild)}
+
+function copyAddr(){navigator.clipboard.writeText(U);alert(tr('copied'))}
+if(window.ethereum&&window.ethereum.selectedAddress)setTimeout(connect,300);
+</script>
+</body>
+</html>
